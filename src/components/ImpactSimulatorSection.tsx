@@ -114,9 +114,14 @@ export function ImpactSimulatorSection({
           language,
         }),
       });
-      const data = await res.json();
-      if (res.ok && data?.explanation) {
-        setCustomExplanation(data.explanation);
+      const contentType = res.headers.get('content-type') || '';
+      if (res.ok && contentType.includes('application/json')) {
+        const data = await res.json();
+        if (data?.explanation) {
+          setCustomExplanation(data.explanation);
+        } else if (prebuiltExplanation) {
+          setCustomExplanation(prebuiltExplanation);
+        }
       } else if (prebuiltExplanation) {
         setCustomExplanation(prebuiltExplanation);
       }

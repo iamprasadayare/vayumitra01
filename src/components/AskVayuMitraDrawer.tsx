@@ -80,11 +80,14 @@ export function AskVayuMitraDrawer({
           language,
         }),
       });
-      const data = await res.json();
-      const replyText =
-        res.ok && data?.reply
-          ? String(data.reply)
-          : buildFallbackChatReply(trimmed, snapshot, profile, language);
+      const contentType = res.headers.get('content-type') || '';
+      let replyText = buildFallbackChatReply(trimmed, snapshot, profile, language);
+      if (res.ok && contentType.includes('application/json')) {
+        const data = await res.json();
+        if (data?.reply) {
+          replyText = String(data.reply);
+        }
+      }
 
       const botMsg: ChatMessage = {
         id: `a-${Date.now()}`,

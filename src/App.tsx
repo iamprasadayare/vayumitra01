@@ -6,8 +6,9 @@ import { ImpactSimulatorSection } from './components/ImpactSimulatorSection';
 import { IndoorCoachSection } from './components/IndoorCoachSection';
 import { ProfileControls } from './components/ProfileControls';
 import { RoutinePlannerSection } from './components/RoutinePlannerSection';
-import { buildLiveAqiSnapshot, type OpenMeteoAirQualityRaw } from './lib/cpcbAqi';
+import { buildLiveAqiSnapshot } from './lib/cpcbAqi';
 import { buildFallbackGuidance } from './lib/fallbackGuidance';
+import { fetchLiveAirQualityRaw } from './lib/openMeteoClient';
 import { SAMPLE_PROFILES, UI_COPY } from './lib/presets';
 import type {
   CityLocation,
@@ -47,16 +48,10 @@ export default function App() {
     setAqiError(null);
 
     try {
-      const res = await fetch(
-        `/api/aqi?lat=${encodeURIComponent(city.latitude)}&lon=${encodeURIComponent(city.longitude)}`,
-      );
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Failed to fetch live air quality data from Open-Meteo.');
-      }
+      const data = await fetchLiveAirQualityRaw(city.latitude, city.longitude);
       if (reqId !== aqiRequestIdRef.current) return;
 
-      const built = buildLiveAqiSnapshot(city, data as OpenMeteoAirQualityRaw);
+      const built = buildLiveAqiSnapshot(city, data);
       setSnapshot(built);
     } catch (err) {
       if (reqId !== aqiRequestIdRef.current) return;
@@ -92,10 +87,12 @@ export default function App() {
             language: lang,
           }),
         });
-        const data = await res.json();
-        if (res.ok && data?.guidance) {
-          if (reqId !== guidanceRequestIdRef.current) return;
-          setGuidance(data.guidance as GeminiGuidancePlan);
+        const contentType = res.headers.get('content-type') || '';
+        if (res.ok && contentType.includes('application/json')) {
+          const data = await res.json();
+          if (data?.guidance && reqId === guidanceRequestIdRef.current) {
+            setGuidance(data.guidance as GeminiGuidancePlan);
+          }
         }
       } catch {
         // Keep the grounded pre-built guidance so UI never breaks or shows empty error cards

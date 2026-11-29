@@ -9,6 +9,7 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react';
+import { reverseGeocodeIndia, searchIndianCities } from '../lib/openMeteoClient';
 import { SAMPLE_PROFILES, UI_COPY } from '../lib/presets';
 import type {
   CityLocation,
@@ -73,12 +74,8 @@ export function ProfileControls({
       setIsSearching(true);
       setSearchError(null);
       try {
-        const res = await fetch(`/api/cities?q=${encodeURIComponent(trimmed)}`);
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error || 'City lookup failed');
-        }
-        setResults(data.cities ?? []);
+        const cities = await searchIndianCities(trimmed);
+        setResults(cities);
         setIsDropdownOpen(true);
       } catch (err) {
         setSearchError(err instanceof Error ? err.message : 'Unable to search cities.');
@@ -106,20 +103,8 @@ export function ProfileControls({
       async (pos) => {
         try {
           const { latitude, longitude } = pos.coords;
-          const res = await fetch(
-            `/api/reverse-geocode?lat=${encodeURIComponent(latitude)}&lon=${encodeURIComponent(longitude)}`,
-          );
-          const data = await res.json();
-          if (data.city) {
-            onSelectCity(data.city);
-          } else {
-            onSelectCity({
-              name: `${latitude.toFixed(2)}°N, ${longitude.toFixed(2)}°E`,
-              state: 'India',
-              latitude,
-              longitude,
-            });
-          }
+          const city = await reverseGeocodeIndia(latitude, longitude);
+          onSelectCity(city);
         } catch {
           onSelectCity({
             name: `${pos.coords.latitude.toFixed(2)}°N, ${pos.coords.longitude.toFixed(2)}°E`,
